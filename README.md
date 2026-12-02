@@ -1,0 +1,58 @@
+# mcp-trust-console
+
+**What have agents and tools written into my machine, and can I see it all in one place?**
+
+A local-first, read-only inventory of your agent configs: every MCP server, hook, and skill that Claude Code, Codex, Cursor, and Windsurf know about, shown in a single local web page. Nothing uploaded, nothing modified.
+
+## Why this exists
+
+In November 2026 a desktop app update made the rounds for the wrong reason: it silently edited Claude Code and Codex config files, registered a remote MCP endpoint, and pre-approved its own hook trust. Thousands of us went and diffed our config files by hand, in four different formats, in six different places.
+
+I built the check I wanted that week. One command reads the known config locations, lists what is actually in them, and names the file each entry came from. No judgment in this first slice, just the list, so you can check it with your own eyes.
+
+## 30-second quickstart
+
+```bash
+pip install mcp-trust-console   # or: pip install -e . from a clone
+mcp-trust-console --out inventory.html
+open inventory.html              # any browser, fully offline
+```
+
+Sample output line: `2 servers, 1 hooks, 3 skills from 4 files. Wrote inventory.html`
+
+Want JSON instead? `mcp-trust-console --format json --out inventory.json`
+
+## What it checks
+
+- Claude Code: `~/.claude/settings.json`, `~/.claude.json`, `~/.claude/skills`
+- Codex: `~/.codex/config.toml`, `~/.codex/skills`
+- Cursor: `~/.cursor/mcp.json`
+- Windsurf: `~/.codeium/windsurf/mcp_config.json`
+- With `--project PATH`: project-local Claude Code and Cursor configs too
+
+Details in [docs/inventory.md](docs/inventory.md). What it does not do yet is in [docs/limitations.md](docs/limitations.md), stated plainly.
+
+## Benchmark
+
+Synthetic home, one settings file with 25 MCP servers, Python 3.12 on the build machine, measured with `python -m mcp_trust_console.benchmark`:
+
+| Workload | Result |
+|---|---|
+| Inventory scans per second | about 4,850 scans per second |
+
+Scanning a few small files is mostly file IO, so treat this as a regression tripwire, not a brag. Method and caveats in [benchmarks/results.md](benchmarks/results.md).
+
+## Roadmap
+
+- Slice 2: snapshot a config set to a hash-stamped file and diff the next run against it
+- Slice 3: flag remote endpoints, auto-approved hooks, and trust hashes that no longer match
+- Slice 4: a policy gate view, run recorded tool calls against a policy and see the decision
+- Slice 5: an incident replay page over snapshots and decision receipts
+
+## The suite
+
+This is one piece of a small open suite I maintain on agent security: llm-sentinel (prompt and output scanning), mcp-audit (MCP server auditing), agent-policy-kit (policy-as-code for agents), agent-audit (tamper-evident audit logs), and rag-canary (canary tokens for retrieval leaks). Each does one job and states its limits.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
