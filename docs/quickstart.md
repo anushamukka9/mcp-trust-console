@@ -20,3 +20,13 @@ Everything is read-only and local. No network calls, no uploads, and
 no writes to any config file. See `docs/inventory.md` for exactly
 which locations are checked and `docs/limitations.md` for what this
 slice does not do yet.
+
+## Snapshot today, diff next week
+
+```bash
+mcp-trust-console --out inventory.html --snapshot-out snapshot.json
+mcp-trust-console --out inventory.html --diff-against snapshot.json
+```
+
+The diff run exits 1 when anything changed. See
+`docs/snapshot-diff.md` for the format and its limits.

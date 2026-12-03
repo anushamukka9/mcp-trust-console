@@ -1,8 +1,10 @@
 # Honest limitations
 
-- This is an inventory, not a verdict. Slice 1 lists what is there.
+- This is an inventory plus a diff, not a verdict. Slice 1 lists
+  what is there, slice 2 shows what changed since a snapshot.
   Flagging remote endpoints and hook trust is slice 3, on purpose:
-  I wanted the plain list first, checked by eye, before any scoring.
+  I wanted the plain list and the plain diff first, checked by eye,
+  before any scoring. Snapshot limits are in docs/snapshot-diff.md.
 - Parsers cover the shapes these tools write today: `mcpServers`
   objects in JSON, hooks in Claude Code settings, and Codex
   `mcp_servers` tables in TOML. A new shape from a tool update will
