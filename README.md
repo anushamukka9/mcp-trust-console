@@ -22,6 +22,17 @@ Sample output line: `2 servers, 1 hooks, 3 skills from 4 files. Wrote inventory.
 
 Want JSON instead? `mcp-trust-console --format json --out inventory.json`
 
+## Snapshot and diff (new in 0.2.0)
+
+Take a hash-stamped snapshot today, then ask what changed next week:
+
+```bash
+mcp-trust-console --out inventory.html --snapshot-out snapshot.json
+mcp-trust-console --out inventory.html --diff-against snapshot.json
+```
+
+The second run prints a plain diff (servers added or removed, endpoints changed, hooks added, trust hashes changed) and exits 1 when anything moved. Details and honest limits in [docs/snapshot-diff.md](docs/snapshot-diff.md).
+
 ## What it checks
 
 - Claude Code: `~/.claude/settings.json`, `~/.claude.json`, `~/.claude/skills`
@@ -44,7 +55,7 @@ Scanning a few small files is mostly file IO, so treat this as a regression trip
 
 ## Roadmap
 
-- Slice 2: snapshot a config set to a hash-stamped file and diff the next run against it
+- Slice 2 (shipped in 0.2.0): snapshot a config set to a hash-stamped file and diff the next run against it
 - Slice 3: flag remote endpoints, auto-approved hooks, and trust hashes that no longer match
 - Slice 4: a policy gate view, run recorded tool calls against a policy and see the decision
 - Slice 5: an incident replay page over snapshots and decision receipts
