@@ -1,10 +1,20 @@
 # Honest limitations
 
-- This is an inventory plus a diff, not a verdict. Slice 1 lists
-  what is there, slice 2 shows what changed since a snapshot.
-  Flagging remote endpoints and hook trust is slice 3, on purpose:
-  I wanted the plain list and the plain diff first, checked by eye,
-  before any scoring. Snapshot limits are in docs/snapshot-diff.md.
+- This is an inventory, a diff, and a set of flags, not a verdict.
+  Slice 3 flags remote endpoints, pre-approved hooks, and stale
+  trust hashes, and every flag is a prompt to look, not a score.
+  A remote endpoint you chose on purpose will still be listed.
+- Trust hash comparison covers two hash forms (canonical hook
+  content, and the command alone, both SHA-256). A tool that hashes
+  a hook some other way reads as a mismatch here even when nothing
+  changed, so verify a mismatch by hand before concluding anything.
+  Details in docs/trust-checks.md.
+- A hook is only flagged as pre-approved when the config says so
+  (an approval or trust field on the hook). A tool that pre-approves
+  hooks somewhere outside these config files will not show it.
+- Snapshot trust hashes cover entry content only, not the line an
+  entry sits on, so moving an entry inside its file does not read
+  as a change. Snapshot limits are in docs/snapshot-diff.md.
 - Parsers cover the shapes these tools write today: `mcpServers`
   objects in JSON, hooks in Claude Code settings, and Codex
   `mcp_servers` tables in TOML. A new shape from a tool update will

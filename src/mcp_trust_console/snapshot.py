@@ -29,9 +29,14 @@ def _canonical(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
+# Location metadata, not content: a trust hash must not change just
+# because an entry moved to a different line in its config file.
+_NON_CONTENT = {"hash", "line", "line_text"}
+
+
 def entry_hash(entry: dict[str, object]) -> str:
-    """SHA-256 of one entry, ignoring any hash field already on it."""
-    clean = {k: v for k, v in entry.items() if k != "hash"}
+    """SHA-256 of one entry's content, ignoring hash and line fields."""
+    clean = {k: v for k, v in entry.items() if k not in _NON_CONTENT}
     return hashlib.sha256(_canonical(clean).encode("utf-8")).hexdigest()
 
 
@@ -159,7 +164,9 @@ def _diff_kind(
         news = remaining_new
         for before, after in zip(olds, news, strict=False):
             fields = sorted(
-                k for k in set(before) | set(after) if k != "hash" and before.get(k) != after.get(k)
+                k
+                for k in set(before) | set(after)
+                if k not in _NON_CONTENT and before.get(k) != after.get(k)
             )
             diff.changed.append(
                 Change(kind=kind, key=key, fields=fields, before=before, after=after)

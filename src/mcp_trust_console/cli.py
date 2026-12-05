@@ -3,7 +3,9 @@
 With --snapshot-out it also writes a hash-stamped snapshot file.
 With --diff-against SNAPSHOT it prints a plain diff of the current
 scan against that snapshot and exits 1 when anything changed, so it
-can gate a script the way a test would.
+can gate a script the way a test would. With --checks it prints the
+slice 3 trust flags (remote endpoints, pre-approved hooks, stale
+trust hashes) and exits 1 when any flag is found.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import json
 import sys
 from pathlib import Path
 
+from mcp_trust_console.checks import render_checks_text, run_checks
 from mcp_trust_console.inventory import scan_inventory
 from mcp_trust_console.render import render_html
 from mcp_trust_console.snapshot import (
@@ -51,6 +54,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write a hash-stamped snapshot JSON to this path",
     )
     parser.add_argument(
+        "--checks",
+        action="store_true",
+        help="Print trust checks and exit 1 when any flag is found",
+    )
+    parser.add_argument(
         "--diff-against",
         default=None,
         help="Diff the current scan against this snapshot file and print the diff",
@@ -58,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     inv = scan_inventory(Path(args.home), Path(args.project) if args.project else None)
+    checks = run_checks(inv)
     stamp = _now()
     diff = None
     if args.diff_against:
@@ -70,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(args.out)
     if args.format == "json":
         payload: dict[str, object] = dict(inv.to_dict())
+        payload["checks"] = checks.to_dict()
         if diff is not None:
             payload["diff"] = diff.to_dict()
         out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -83,11 +93,15 @@ def main(argv: list[str] | None = None) -> int:
         f"{s['servers']} servers, {s['hooks']} hooks, {s['skills']} skills "
         f"from {s['files_found']} files. Wrote {out}"
     )
+    if args.checks:
+        print(render_checks_text(checks), end="")
     if diff is not None:
         print(render_diff_text(diff, str(old.get("hash", ""))), end="")
     if inv.errors:
         print(f"warning: {len(inv.errors)} parse problem(s)", file=sys.stderr)
     if diff is not None and diff.has_changes():
+        return 1
+    if args.checks and checks.findings:
         return 1
     return 0
 

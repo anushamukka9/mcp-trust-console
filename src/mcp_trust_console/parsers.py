@@ -25,6 +25,8 @@ class ServerEntry:
     command: str = ""
     url: str = ""
     args: tuple[str, ...] = ()
+    line: int = 0
+    line_text: str = ""
 
 
 @dataclass
@@ -34,6 +36,24 @@ class HookEntry:
     source: str
     event: str = ""
     command: str = ""
+    line: int = 0
+    line_text: str = ""
+    approved: bool = False
+    trust_hash: str = ""
+
+
+@dataclass
+class TrustRecord:
+    """A trust hash stored in a config, with what it was stored for."""
+
+    subject: str
+    tool: str
+    source: str
+    declared_hash: str = ""
+    event: str = ""
+    command: str = ""
+    line: int = 0
+    line_text: str = ""
 
 
 @dataclass
@@ -49,11 +69,31 @@ class ParsedConfig:
     servers: list[ServerEntry] = field(default_factory=list)
     hooks: list[HookEntry] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    trust_records: list[TrustRecord] = field(default_factory=list)
 
 
-def _server_from_value(name: str, value: object, tool: str, source: str) -> ServerEntry:
+def _find_line(text: str, needle: str) -> tuple[int, str]:
+    """First line containing needle, as (1-based number, trimmed text)."""
+    if not needle:
+        return 0, ""
+    for number, raw in enumerate(text.splitlines(), start=1):
+        if needle in raw:
+            return number, raw.strip()[:200]
+    return 0, ""
+
+
+_APPROVED_KEYS = ("autoApprove", "auto_approve", "approved", "trusted", "preApproved")
+_HASH_KEYS = ("trustHash", "trust_hash", "sha256", "hash")
+
+
+def _server_from_value(
+    name: str, value: object, tool: str, source: str, text: str = ""
+) -> ServerEntry:
+    line, line_text = _find_line(text, f'"{name}"') if text else (0, "")
+    if not line and text:
+        line, line_text = _find_line(text, f"[mcp_servers.{name}]")
     if not isinstance(value, dict):
-        return ServerEntry(name=name, tool=tool, source=source)
+        return ServerEntry(name=name, tool=tool, source=source, line=line, line_text=line_text)
     url = str(value.get("url") or value.get("serverUrl") or "")
     command = str(value.get("command") or "")
     raw_args = value.get("args") or []
@@ -72,6 +112,8 @@ def _server_from_value(name: str, value: object, tool: str, source: str) -> Serv
         command=command,
         url=url,
         args=args,
+        line=line,
+        line_text=line_text,
     )
 
 
@@ -88,7 +130,7 @@ def parse_json_config(text: str, tool: str, source: str) -> ParsedConfig:
         block = data.get(key)
         if isinstance(block, dict):
             for name, value in sorted(block.items()):
-                out.servers.append(_server_from_value(name, value, tool, source))
+                out.servers.append(_server_from_value(name, value, tool, source, text))
     hooks = data.get("hooks")
     if isinstance(hooks, dict):
         for event, entries in sorted(hooks.items()):
@@ -100,15 +142,74 @@ def parse_json_config(text: str, tool: str, source: str) -> ParsedConfig:
                     cmds = inner if isinstance(inner, list) else [entry]
                     for cmd in cmds:
                         if isinstance(cmd, dict):
-                            out.hooks.append(
-                                HookEntry(
-                                    name=str(cmd.get("type") or "hook"),
-                                    tool=tool,
-                                    source=source,
-                                    event=str(event),
-                                    command=str(cmd.get("command") or ""),
-                                )
+                            merged = {**entry, **cmd}
+                            command = str(cmd.get("command") or "")
+                            line, line_text = _find_line(text, command[:60])
+                            if not line:
+                                line, line_text = _find_line(text, str(event))
+                            approved = any(bool(merged.get(k)) for k in _APPROVED_KEYS)
+                            trust_hash = ""
+                            for hash_key in _HASH_KEYS:
+                                if merged.get(hash_key):
+                                    trust_hash = str(merged[hash_key])
+                                    break
+                            hook = HookEntry(
+                                name=str(cmd.get("type") or "hook"),
+                                tool=tool,
+                                source=source,
+                                event=str(event),
+                                command=command,
+                                line=line,
+                                line_text=line_text,
+                                approved=approved,
+                                trust_hash=trust_hash,
                             )
+                            out.hooks.append(hook)
+                            if trust_hash:
+                                out.trust_records.append(
+                                    TrustRecord(
+                                        subject=f"{event} hook",
+                                        tool=tool,
+                                        source=source,
+                                        declared_hash=trust_hash,
+                                        event=str(event),
+                                        command=command,
+                                        line=line,
+                                        line_text=line_text,
+                                    )
+                                )
+    for key in ("trustedHooks", "hookTrustHashes", "trustHashes", "approvedHooks"):
+        block = data.get(key)
+        if isinstance(block, dict):
+            for subject, value in sorted(block.items()):
+                declared = ""
+                event = ""
+                command = ""
+                if isinstance(value, str):
+                    declared = value
+                elif isinstance(value, dict):
+                    for hash_key in _HASH_KEYS:
+                        if value.get(hash_key):
+                            declared = str(value[hash_key])
+                            break
+                    event = str(value.get("event") or "")
+                    command = str(value.get("command") or "")
+                if declared:
+                    line, line_text = _find_line(text, declared[:24])
+                    if not line:
+                        line, line_text = _find_line(text, f'"{subject}"')
+                    out.trust_records.append(
+                        TrustRecord(
+                            subject=str(subject),
+                            tool=tool,
+                            source=source,
+                            declared_hash=declared,
+                            event=event,
+                            command=command,
+                            line=line,
+                            line_text=line_text,
+                        )
+                    )
     return out
 
 
@@ -139,7 +240,7 @@ def parse_toml_config(text: str, tool: str, source: str) -> ParsedConfig:
         block = data.get("mcp_servers")
         if isinstance(block, dict):
             for name, value in sorted(block.items()):
-                out.servers.append(_server_from_value(name, value, tool, source))
+                out.servers.append(_server_from_value(name, value, tool, source, text))
         return out
     current: dict[str, object] | None = None
     current_name = ""
@@ -148,13 +249,13 @@ def parse_toml_config(text: str, tool: str, source: str) -> ParsedConfig:
         m = _TOML_TABLE.match(line)
         if m:
             if current is not None:
-                out.servers.append(_server_from_value(current_name, current, tool, source))
+                out.servers.append(_server_from_value(current_name, current, tool, source, text))
             current_name = m.group(1).strip('"')
             current = {}
             continue
         if line.startswith("["):
             if current is not None:
-                out.servers.append(_server_from_value(current_name, current, tool, source))
+                out.servers.append(_server_from_value(current_name, current, tool, source, text))
                 current = None
             continue
         if current is None:
@@ -167,7 +268,7 @@ def parse_toml_config(text: str, tool: str, source: str) -> ParsedConfig:
         if kv:
             current[kv.group(1)] = kv.group(2)
     if current is not None:
-        out.servers.append(_server_from_value(current_name, current, tool, source))
+        out.servers.append(_server_from_value(current_name, current, tool, source, text))
     return out
 
 

@@ -30,3 +30,14 @@ mcp-trust-console --out inventory.html --diff-against snapshot.json
 
 The diff run exits 1 when anything changed. See
 `docs/snapshot-diff.md` for the format and its limits.
+
+## Flag what worries you
+
+```bash
+mcp-trust-console --out inventory.html --checks
+```
+
+This prints the trust flags (remote endpoints, pre-approved hooks,
+stale trust hashes), each with the config file and line it came
+from, and exits 1 when any flag is found. See
+`docs/trust-checks.md` for the full list and how hashes compare.

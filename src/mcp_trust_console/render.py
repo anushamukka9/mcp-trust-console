@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 
+from mcp_trust_console.checks import run_checks
 from mcp_trust_console.inventory import Inventory
 
 
@@ -34,6 +35,19 @@ def render_html(inv: Inventory, generated_at: str = "") -> str:
     rows_skills = (
         "".join(_row([x.name, x.tool, x.description, x.source]) for x in inv.skills)
         or '<tr><td colspan="4">No skills found.</td></tr>'
+    )
+    report = run_checks(inv)
+    rows_checks = "".join(
+        _row([f.severity, f.check, f.subject, f.risk, f.citation()]) for f in report.findings
+    ) or (
+        '<tr><td colspan="5">No trust flags. No remote endpoints, '
+        "pre-approved hooks, or stale trust hashes found.</td></tr>"
+    )
+    checks_block = (
+        "<h2>Trust checks</h2>"
+        "<table><tr><th>Severity</th><th>Check</th><th>Subject</th>"
+        "<th>Risk</th><th>Config line</th></tr>"
+        f"{rows_checks}</table>"
     )
     errors = "".join(f"<li>{_e(e)}</li>" for e in inv.errors)
     error_block = f"<h2>Parse problems</h2><ul>{errors}</ul>" if errors else ""
@@ -63,6 +77,7 @@ config locations found ({s["files_missing"]} known locations not present).</p>
 <h2>Skills</h2>
 <table><tr><th>Name</th><th>Tool</th><th>Description</th><th>Source file</th></tr>
 {rows_skills}</table>
+{checks_block}
 {error_block}
 <h2>Config files found</h2><ul>{found}</ul>
 </body></html>
