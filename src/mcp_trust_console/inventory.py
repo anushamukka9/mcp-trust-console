@@ -15,6 +15,7 @@ from mcp_trust_console.parsers import (
     HookEntry,
     ServerEntry,
     SkillEntry,
+    TrustRecord,
     parse_json_config,
     parse_skill_file,
     parse_toml_config,
@@ -26,6 +27,7 @@ class Inventory:
     servers: list[ServerEntry] = field(default_factory=list)
     hooks: list[HookEntry] = field(default_factory=list)
     skills: list[SkillEntry] = field(default_factory=list)
+    trust_records: list[TrustRecord] = field(default_factory=list)
     files_found: list[str] = field(default_factory=list)
     files_missing: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
@@ -38,6 +40,7 @@ class Inventory:
             "files_found": len(self.files_found),
             "files_missing": len(self.files_missing),
             "errors": len(self.errors),
+            "trust_records": len(self.trust_records),
         }
 
     def to_dict(self) -> dict[str, object]:
@@ -46,6 +49,7 @@ class Inventory:
             "servers": [vars(s) | {"args": list(s.args)} for s in self.servers],
             "hooks": [vars(h) for h in self.hooks],
             "skills": [vars(s) for s in self.skills],
+            "trust_records": [vars(r) for r in self.trust_records],
             "files_found": list(self.files_found),
             "files_missing": list(self.files_missing),
             "errors": list(self.errors),
@@ -83,8 +87,10 @@ def scan_inventory(home: Path, project: Path | None = None) -> Inventory:
         )
         inv.servers.extend(parsed.servers)
         inv.hooks.extend(parsed.hooks)
+        inv.trust_records.extend(parsed.trust_records)
         inv.errors.extend(parsed.errors)
     inv.servers.sort(key=lambda s: (s.tool, s.name))
     inv.hooks.sort(key=lambda h: (h.tool, h.event, h.command))
     inv.skills.sort(key=lambda s: (s.tool, s.name))
+    inv.trust_records.sort(key=lambda r: (r.tool, r.subject))
     return inv
