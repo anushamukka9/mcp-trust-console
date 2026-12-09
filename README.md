@@ -41,6 +41,14 @@ mcp-trust-console --out inventory.html --checks
 
 Three flags, each with the risk in one sentence and the config line it came from: a server that talks to a remote endpoint (critical when it is plain HTTP, not HTTPS), a hook the config pre-approves so it runs without asking you, and a trust hash stored in the config that no longer matches the hook content it was stored for. The bundled fixtures make it concrete: a clean local config gets zero flags, and an injected config in the shape of the November story gets six. Details in [docs/trust-checks.md](docs/trust-checks.md).
 
+## Policy gate view (new in 0.4.0)
+
+```bash
+mcp-trust-console --gate --policy examples/policy-gate/policy.json --calls examples/policy-gate/tool-calls.json
+```
+
+Load a policy in the agent-policy-kit format, run a recorded set of tool calls against it, and see allow, deny, or confirm for each call with the deciding rule named. Confirm is the pause where a human confirms before the call runs. The bundled demo runs 8 calls: 2 allow, 2 confirm, 4 deny, every one checked against its expectation. Nothing is executed and nothing is recorded. Details in [docs/policy-gate.md](docs/policy-gate.md).
+
 ## What it checks
 
 - Claude Code: `~/.claude/settings.json`, `~/.claude.json`, `~/.claude/skills`
@@ -65,7 +73,7 @@ Scanning a few small files is mostly file IO, so treat this as a regression trip
 
 - Slice 2 (shipped in 0.2.0): snapshot a config set to a hash-stamped file and diff the next run against it
 - Slice 3 (shipped in 0.3.0): flag remote endpoints, auto-approved hooks, and trust hashes that no longer match
-- Slice 4: a policy gate view, run recorded tool calls against a policy and see the decision
+- Slice 4 (shipped in 0.4.0): a policy gate view, run recorded tool calls against a policy and see the decision
 - Slice 5: an incident replay page over snapshots and decision receipts
 
 ## The suite

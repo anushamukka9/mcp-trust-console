@@ -25,5 +25,10 @@
   through tomllib.
 - Skills are listed from `SKILL.md` files one level under the skills
   directory. Deeper layouts are not walked in this slice.
+- The policy gate view is a dry run. It does not execute a call,
+  open a network connection, or write an approval record, and it
+  does not evaluate time-window rules or compose policy sets in
+  this slice. For live enforcement, use agent-policy-kit itself.
+  Details in docs/policy-gate.md.
 - Nothing here proves a server is safe. It proves what your configs
   say, which is the question I could not answer quickly by hand.
