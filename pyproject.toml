@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mcp-trust-console"
-version = "0.3.0"
-description = "Local-first read-only inventory of agent configs: MCP servers, hooks and skills, with remote-endpoint and hook-trust checks."
+version = "0.4.0"
+description = "Local-first read-only inventory of agent configs: MCP servers, hooks and skills, with trust checks and a policy gate view."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

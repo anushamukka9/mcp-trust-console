@@ -9,6 +9,7 @@ from __future__ import annotations
 import html
 
 from mcp_trust_console.checks import run_checks
+from mcp_trust_console.gate import GateReport
 from mcp_trust_console.inventory import Inventory
 
 
@@ -20,7 +21,38 @@ def _row(cells: list[object]) -> str:
     return "<tr>" + "".join(f"<td>{_e(c)}</td>" for c in cells) + "</tr>"
 
 
-def render_html(inv: Inventory, generated_at: str = "") -> str:
+def _gate_block(gate: GateReport | None) -> str:
+    if gate is None:
+        return ""
+    rows = (
+        "".join(
+            _row(
+                [
+                    r.decision,
+                    r.call.name,
+                    str(r.call.action.get("tool", "")),
+                    r.rule or "policy default",
+                    r.reason,
+                ]
+            )
+            for r in gate.results
+        )
+        or '<tr><td colspan="5">No calls were run.</td></tr>'
+    )
+    counts = gate.counts()
+    return (
+        "<h2>Policy gate</h2>"
+        f"<p>Policy {_e(gate.policy.name)}: {counts['allow']} allow, "
+        f"{counts['deny']} deny, {counts['confirm']} confirm "
+        f"out of {counts['total']} recorded calls. "
+        "Nothing was executed.</p>"
+        "<table><tr><th>Decision</th><th>Call</th><th>Tool</th>"
+        "<th>Deciding rule</th><th>Reason</th></tr>"
+        f"{rows}</table>"
+    )
+
+
+def render_html(inv: Inventory, generated_at: str = "", gate: GateReport | None = None) -> str:
     s = inv.summary()
     rows_servers = (
         "".join(
@@ -78,6 +110,7 @@ config locations found ({s["files_missing"]} known locations not present).</p>
 <table><tr><th>Name</th><th>Tool</th><th>Description</th><th>Source file</th></tr>
 {rows_skills}</table>
 {checks_block}
+{_gate_block(gate)}
 {error_block}
 <h2>Config files found</h2><ul>{found}</ul>
 </body></html>

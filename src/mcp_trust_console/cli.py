@@ -5,7 +5,11 @@ With --diff-against SNAPSHOT it prints a plain diff of the current
 scan against that snapshot and exits 1 when anything changed, so it
 can gate a script the way a test would. With --checks it prints the
 slice 3 trust flags (remote endpoints, pre-approved hooks, stale
-trust hashes) and exits 1 when any flag is found.
+trust hashes) and exits 1 when any flag is found. With --gate plus
+--policy and --calls it runs the slice 4 policy gate view over a
+recorded set of tool calls and exits 1 when an expectation in the
+call file moves. A denied call that was expected to be denied is a
+pass, not a failure.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ import sys
 from pathlib import Path
 
 from mcp_trust_console.checks import render_checks_text, run_checks
+from mcp_trust_console.gate import GateError, load_calls, load_policy, render_gate_text, run_gate
 from mcp_trust_console.inventory import scan_inventory
 from mcp_trust_console.render import render_html
 from mcp_trust_console.snapshot import (
@@ -63,7 +68,25 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Diff the current scan against this snapshot file and print the diff",
     )
+    parser.add_argument(
+        "--gate",
+        action="store_true",
+        help="Run the policy gate view; needs --policy and --calls",
+    )
+    parser.add_argument("--policy", default=None, help="Policy file (JSON, or YAML with PyYAML)")
+    parser.add_argument("--calls", default=None, help="Recorded tool calls file (JSON or JSONL)")
     args = parser.parse_args(argv)
+
+    gate = None
+    if args.gate:
+        if not args.policy or not args.calls:
+            print("error: --gate needs --policy and --calls", file=sys.stderr)
+            return 2
+        try:
+            gate = run_gate(load_policy(Path(args.policy)), load_calls(Path(args.calls)))
+        except (OSError, GateError, ValueError) as exc:
+            print(f"error: cannot run policy gate: {exc}", file=sys.stderr)
+            return 2
 
     inv = scan_inventory(Path(args.home), Path(args.project) if args.project else None)
     checks = run_checks(inv)
@@ -82,9 +105,11 @@ def main(argv: list[str] | None = None) -> int:
         payload["checks"] = checks.to_dict()
         if diff is not None:
             payload["diff"] = diff.to_dict()
+        if gate is not None:
+            payload["gate"] = gate.to_dict()
         out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     else:
-        out.write_text(render_html(inv, stamp), encoding="utf-8")
+        out.write_text(render_html(inv, stamp, gate=gate), encoding="utf-8")
     if args.snapshot_out:
         snap = write_snapshot(inv, Path(args.snapshot_out), stamp)
         print(f"Snapshot hash {str(snap['hash'])[:16]} written to {args.snapshot_out}")
@@ -97,11 +122,15 @@ def main(argv: list[str] | None = None) -> int:
         print(render_checks_text(checks), end="")
     if diff is not None:
         print(render_diff_text(diff, str(old.get("hash", ""))), end="")
+    if gate is not None:
+        print(render_gate_text(gate), end="")
     if inv.errors:
         print(f"warning: {len(inv.errors)} parse problem(s)", file=sys.stderr)
     if diff is not None and diff.has_changes():
         return 1
     if args.checks and checks.findings:
+        return 1
+    if gate is not None and not gate.ok:
         return 1
     return 0
 
