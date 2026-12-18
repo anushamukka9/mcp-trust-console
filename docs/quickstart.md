@@ -41,3 +41,15 @@ This prints the trust flags (remote endpoints, pre-approved hooks,
 stale trust hashes), each with the config file and line it came
 from, and exits 1 when any flag is found. See
 `docs/trust-checks.md` for the full list and how hashes compare.
+
+## Run recorded calls against a policy
+
+```bash
+mcp-trust-console --gate --policy examples/policy-gate/policy.json --calls examples/policy-gate/tool-calls.json
+```
+
+This is a dry run: it loads a policy in the agent-policy-kit
+format, runs a recorded set of tool calls against it, and prints
+allow, deny, or confirm for each call with the deciding rule
+named. Nothing is executed. See `docs/policy-gate.md` for the
+policy format and the limits of this view.
