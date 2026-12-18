@@ -10,6 +10,19 @@ In November 2026 a desktop app update made the rounds for the wrong reason: it s
 
 I built the check I wanted that week. One command reads the known config locations, lists what is actually in them, and names the file each entry came from. The first slice was just the list, so you can check it with your own eyes; slice 3 adds the flags, and each one still points back at the exact config line.
 
+## What is in the current release (0.4.0)
+
+Four slices, each one usable on its own:
+
+| Slice | What it does | Since |
+|---|---|---|
+| Inventory | Lists every MCP server, hook, and skill in your agent configs, with the file each one came from | 0.1.0 |
+| Snapshot and diff | Saves a hash-stamped snapshot and shows a plain diff on the next run | 0.2.0 |
+| Trust checks | Flags remote endpoints, pre-approved hooks, and trust hashes that no longer match | 0.3.0 |
+| Policy gate view | Runs recorded tool calls against a policy and shows allow, deny, or confirm, with the deciding rule named | 0.4.0 |
+
+Next is slice 5, an incident replay page over a snapshot pair and a decision receipt log. The v0.1 launch story pulls all five slices together at the end of December.
+
 ## 30-second quickstart
 
 ```bash
@@ -49,6 +62,19 @@ mcp-trust-console --gate --policy examples/policy-gate/policy.json --calls examp
 
 Load a policy in the agent-policy-kit format, run a recorded set of tool calls against it, and see allow, deny, or confirm for each call with the deciding rule named. Confirm is the pause where a human confirms before the call runs. The bundled demo runs 8 calls: 2 allow, 2 confirm, 4 deny, every one checked against its expectation. Nothing is executed and nothing is recorded. Details in [docs/policy-gate.md](docs/policy-gate.md).
 
+## Try it on the bundled fixtures first
+
+Not ready to point it at your own configs? The examples run against sample configs in a throwaway folder and touch nothing real:
+
+```bash
+python examples/example_inventory.py       # scan a fake home and print the summary
+python examples/example_snapshot_diff.py   # snapshot, change one endpoint, see the diff
+python examples/example_trust_checks.py    # clean fixture stays quiet, injected fixture flags
+python examples/example_policy_gate.py     # 8 recorded calls against a small policy
+```
+
+The injected fixture is the November story in miniature: a remote endpoint added quietly, a hook pre-approved, a trust hash left stale. Watching the checks catch it on a fixture is the fastest way to see what they will say about your own machine.
+
 ## What it checks
 
 - Claude Code: `~/.claude/settings.json`, `~/.claude.json`, `~/.claude/skills`
@@ -74,11 +100,11 @@ Scanning a few small files is mostly file IO, so treat this as a regression trip
 - Slice 2 (shipped in 0.2.0): snapshot a config set to a hash-stamped file and diff the next run against it
 - Slice 3 (shipped in 0.3.0): flag remote endpoints, auto-approved hooks, and trust hashes that no longer match
 - Slice 4 (shipped in 0.4.0): a policy gate view, run recorded tool calls against a policy and see the decision
-- Slice 5: an incident replay page over snapshots and decision receipts
+- Slice 5 (next): an incident replay page over snapshots and decision receipts
 
 ## The suite
 
-This is one piece of a small open suite I maintain on agent security: llm-sentinel (prompt and output scanning), mcp-audit (MCP server auditing), agent-policy-kit (policy-as-code for agents), agent-audit (tamper-evident audit logs), and rag-canary (canary tokens for retrieval leaks). Each does one job and states its limits.
+This is one piece of a small open suite I maintain on agent security: llm-sentinel (prompt and output scanning), mcp-audit (MCP server auditing), rag-canary (canary tokens for retrieval leaks), agent-policy-kit (policy-as-code for agents), agent-audit (tamper-evident audit logs), agent-scopes (short-lived scoped credentials), output-contracts (schema checks on tool outputs), ai-bom (an inventory of models, tools, and machine identities), agent-threat-model (threat models for agent systems), and agent-redteam (attack packs you can run against your own setup). Each does one job and states its limits.
 
 ## License
 
