@@ -30,5 +30,14 @@
   does not evaluate time-window rules or compose policy sets in
   this slice. For live enforcement, use agent-policy-kit itself.
   Details in docs/policy-gate.md.
+- The replay places config changes just before the after
+  snapshot, because a diff shows a change happened between two
+  snapshots, not when it happened. Receipts carry their own
+  issued times; changes do not, and the replay does not invent
+  one. Receipt verification needs the receipt key and is
+  HMAC-based, so it proves a signed receipt has not changed
+  since signing, not that the action ran as described. Without
+  a key, signed receipts read as unverified. Details in
+  docs/replay.md.
 - Nothing here proves a server is safe. It proves what your configs
   say, which is the question I could not answer quickly by hand.

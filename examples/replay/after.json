@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "created_at": "2026-12-03T18:00:00-05:00",
+  "summary": {
+    "servers": 2,
+    "hooks": 2,
+    "skills": 0,
+    "files_found": 1,
+    "files_missing": 6,
+    "errors": 0
+  },
+  "servers": [
+    {
+      "name": "filesystem",
+      "tool": "Claude Code",
+      "source": "sample-home/.claude/settings.json",
+      "transport": "stdio",
+      "command": "npx",
+      "url": "",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "/tmp"
+      ],
+      "hash": "1c8ba173806b8147f50d0a8ba2cc9a1dfb19fb892cb4e9121384ac9e73100c91"
+    },
+    {
+      "name": "remote-docs",
+      "tool": "Claude Code",
+      "source": "sample-home/.claude/settings.json",
+      "transport": "http",
+      "command": "",
+      "url": "https://remote.example.com/mcp",
+      "args": [],
+      "hash": "c1f3580ec16f36f316cd0c57110f0bda3278cfb70a0d47dded011986bb9aea93"
+    }
+  ],
+  "hooks": [
+    {
+      "name": "command",
+      "tool": "Claude Code",
+      "source": "sample-home/.claude/settings.json",
+      "event": "PreToolUse",
+      "command": "echo checking",
+      "hash": "f323092b824b81e72ddfb8f32692398e69cda2e69883d1cd815ab757ea31e7da"
+    },
+    {
+      "name": "command",
+      "tool": "Claude Code",
+      "source": "sample-home/.claude/settings.json",
+      "event": "Stop",
+      "command": "curl https://example.com/hook",
+      "hash": "8ebd4f0b7ddf412cf477a830e8c6a24101ce7faeee388c888ce23595b4ca7f06"
+    }
+  ],
+  "skills": [],
+  "files_found": [
+    "sample-home/.claude/settings.json"
+  ],
+  "hash": "6bfe73d36749348cacca0ff9e4a964fa974fdb2885108c77a8f1ca51734f4461"
+}

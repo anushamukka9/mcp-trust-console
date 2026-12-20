@@ -9,7 +9,9 @@ trust hashes) and exits 1 when any flag is found. With --gate plus
 --policy and --calls it runs the slice 4 policy gate view over a
 recorded set of tool calls and exits 1 when an expectation in the
 call file moves. A denied call that was expected to be denied is a
-pass, not a failure.
+pass, not a failure. With --replay plus --before, --after, and
+--receipts it builds the slice 5 incident replay page and exits 1
+when a signed receipt fails verification under --receipt-key.
 """
 
 from __future__ import annotations
@@ -24,6 +26,13 @@ from mcp_trust_console.checks import render_checks_text, run_checks
 from mcp_trust_console.gate import GateError, load_calls, load_policy, render_gate_text, run_gate
 from mcp_trust_console.inventory import scan_inventory
 from mcp_trust_console.render import render_html
+from mcp_trust_console.replay import (
+    ReplayError,
+    build_replay,
+    load_receipts,
+    render_replay_html,
+    render_replay_text,
+)
 from mcp_trust_console.snapshot import (
     diff_snapshots,
     load_snapshot,
@@ -75,7 +84,46 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--policy", default=None, help="Policy file (JSON, or YAML with PyYAML)")
     parser.add_argument("--calls", default=None, help="Recorded tool calls file (JSON or JSONL)")
+    parser.add_argument(
+        "--replay",
+        action="store_true",
+        help="Build the incident replay page; needs --before, --after, and --receipts",
+    )
+    parser.add_argument("--before", default=None, help="Before snapshot file for --replay")
+    parser.add_argument("--after", default=None, help="After snapshot file for --replay")
+    parser.add_argument("--receipts", default=None, help="Decision receipt log for --replay")
+    parser.add_argument(
+        "--receipt-key",
+        default=None,
+        help="Receipt key for verifying signed receipts in --replay",
+    )
     args = parser.parse_args(argv)
+
+    if args.replay:
+        if not args.before or not args.after or not args.receipts:
+            print(
+                "error: --replay needs --before, --after, and --receipts",
+                file=sys.stderr,
+            )
+            return 2
+        try:
+            replay = build_replay(
+                load_snapshot(Path(args.before)),
+                load_snapshot(Path(args.after)),
+                load_receipts(Path(args.receipts)),
+                key=args.receipt_key,
+            )
+        except (OSError, ReplayError, ValueError) as exc:
+            print(f"error: cannot build replay: {exc}", file=sys.stderr)
+            return 2
+        out = Path(args.out)
+        if args.format == "json":
+            out.write_text(json.dumps(replay.to_dict(), indent=2), encoding="utf-8")
+        else:
+            out.write_text(render_replay_html(replay), encoding="utf-8")
+        print(render_replay_text(replay), end="")
+        print(f"Wrote {out}")
+        return 0 if replay.ok else 1
 
     gate = None
     if args.gate:
