@@ -53,3 +53,14 @@ format, runs a recorded set of tool calls against it, and prints
 allow, deny, or confirm for each call with the deciding rule
 named. Nothing is executed. See `docs/policy-gate.md` for the
 policy format and the limits of this view.
+
+## Replay an incident
+
+```bash
+mcp-trust-console --replay --before examples/replay/before.json --after examples/replay/after.json --receipts examples/replay/receipts.jsonl --receipt-key demo-replay-key-not-a-real-secret-0123456789 --out replay.html
+```
+
+This loads a snapshot pair and a decision receipt log and builds
+a step-through page: what changed, and what the policy allowed,
+in order. Signed receipts verify when you pass the receipt key.
+See `docs/replay.md` for the ordering rules and the limits.
