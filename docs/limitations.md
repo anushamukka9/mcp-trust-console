@@ -39,5 +39,12 @@
   since signing, not that the action ran as described. Without
   a key, signed receipts read as unverified. Details in
   docs/replay.md.
+- The mcp-audit report import reads a report, it does not re-run
+  the audit. Matching is by manifest or target name only, because
+  a report names a manifest, not a config file: a renamed server
+  will read as unmatched, and two servers with the same name in
+  different files match the first one found. Unmatched findings
+  are shown as unmatched, never guessed. Details in
+  docs/audit-report.md.
 - Nothing here proves a server is safe. It proves what your configs
   say, which is the question I could not answer quickly by hand.
