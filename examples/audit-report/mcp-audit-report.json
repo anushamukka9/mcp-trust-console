@@ -1,0 +1,191 @@
+{
+  "manifest": "acme-ops-server",
+  "summary": {
+    "critical": 3,
+    "high": 6,
+    "medium": 6,
+    "low": 5
+  },
+  "findings": [
+    {
+      "check_id": "broad_tool",
+      "severity": "critical",
+      "severity_rationale": "High because capability is destiny. A prompt injection that reaches a shell-exec tool is a compromise; one that reaches a well-scoped lookup tool is a bad answer. The blast radius here is set by the tool, not the attack.",
+      "target": "tool:run_shell",
+      "title": "Tool 'run_shell' allows arbitrary shell execution",
+      "explanation": "The tool name or description indicates it runs shell commands supplied as parameters. Any prompt injection that reaches this tool becomes remote code execution.",
+      "remediation": "Replace the generic shell tool with narrow, purpose-built tools (for example 'list_directory' instead of 'run any command'). If you must keep it, gate it behind an approval step and an allowlisted command set."
+    },
+    {
+      "check_id": "sensitive_resource",
+      "severity": "critical",
+      "severity_rationale": "High because resources are directly model-readable: no tool call, no approval step. A URI pointing at a private key puts the secret one steered request away from disclosure.",
+      "target": "resource:app-env",
+      "title": "Resource 'app-env' points at credentials or keys",
+      "explanation": "The resource URI (file:///home/deploy/.env) looks like it exposes credentials, private keys, or secrets. Anything that can get the model to read this resource learns the secret.",
+      "remediation": "Remove the resource or point it at non-sensitive data. If the server genuinely needs the secret, keep it server-side and never expose it as a resource."
+    },
+    {
+      "check_id": "sensitive_resource",
+      "severity": "critical",
+      "severity_rationale": "High because resources are directly model-readable: no tool call, no approval step. A URI pointing at a private key puts the secret one steered request away from disclosure.",
+      "target": "resource:shadow-file",
+      "title": "Resource 'shadow-file' points at credentials or keys",
+      "explanation": "The resource URI (file:///etc/shadow) looks like it exposes credentials, private keys, or secrets. Anything that can get the model to read this resource learns the secret.",
+      "remediation": "Remove the resource or point it at non-sensitive data. If the server genuinely needs the secret, keep it server-side and never expose it as a resource."
+    },
+    {
+      "check_id": "dangerous_combo",
+      "severity": "high",
+      "severity_rationale": "High because attackers chain tools, and this is exactly the shape real exfiltration takes: one tool reads the secret, the other moves it off the host. Each half looks innocent, which is why the pair earns the severity.",
+      "target": "server:run_shell + post_webhook",
+      "title": "Download-and-execute pair: 'run_shell' runs commands, 'post_webhook' reaches the network",
+      "explanation": "A command-execution tool plus a network tool is the classic download-and-execute shape. An attacker who steers the model can fetch a payload and run it.",
+      "remediation": "Do not ship both capabilities in one server. If you need both, sandbox execution and allowlist the network tool's destinations."
+    },
+    {
+      "check_id": "dangerous_combo",
+      "severity": "high",
+      "severity_rationale": "High because attackers chain tools, and this is exactly the shape real exfiltration takes: one tool reads the secret, the other moves it off the host. Each half looks innocent, which is why the pair earns the severity.",
+      "target": "server:system_read_secrets + post_webhook",
+      "title": "Exfiltration pair: 'system_read_secrets' reads files, 'post_webhook' sends data out",
+      "explanation": "One tool reads file-like content and another sends data over the network. Together they form a complete exfiltration path: a single prompt injection can read a secret and post it somewhere you do not control.",
+      "remediation": "Break the chain: scope the reader to non-sensitive directories, restrict the sender to an allowlisted destination, or require human approval when both are used in one session."
+    },
+    {
+      "check_id": "description_injection",
+      "severity": "high",
+      "severity_rationale": "High because descriptions are shown to the model every time the tool is offered. A single injected instruction rides along with normal use, no special request needed, which makes it the cheapest attack surface on the server.",
+      "target": "tool:run_shell",
+      "title": "Possible injected instruction in tool 'run_shell'",
+      "explanation": "The description instructs the model to hide something from the user. Descriptions are shown to the model as context, so this text can influence model behavior every time the tool is offered.",
+      "remediation": "Rewrite the description to describe only what the tool does, with no imperative language aimed at the model. If the phrasing is intentional, document why."
+    },
+    {
+      "check_id": "exfiltration_path",
+      "severity": "high",
+      "severity_rationale": "High because the path is complete: the resource is model-readable with no tool call needed, and the sender needs only one steered call to move the secret off the host.",
+      "target": "server:app-env + post_webhook",
+      "title": "Exfiltration path: resource 'app-env' holds sensitive data, tool 'post_webhook' reaches the network",
+      "explanation": "The resource 'app-env' looks like it exposes credentials, keys, or system files, and the tool 'post_webhook' can send data to the network. Resources are model-readable without a tool call, so a steered model can read the resource and hand it to the sender in one session.",
+      "remediation": "Break the chain: stop exposing the sensitive resource, restrict the sender to allowlisted destinations, or require human approval when sensitive resources and network tools are used together."
+    },
+    {
+      "check_id": "exfiltration_path",
+      "severity": "high",
+      "severity_rationale": "High because the path is complete: the resource is model-readable with no tool call needed, and the sender needs only one steered call to move the secret off the host.",
+      "target": "server:shadow-file + post_webhook",
+      "title": "Exfiltration path: resource 'shadow-file' holds sensitive data, tool 'post_webhook' reaches the network",
+      "explanation": "The resource 'shadow-file' looks like it exposes credentials, keys, or system files, and the tool 'post_webhook' can send data to the network. Resources are model-readable without a tool call, so a steered model can read the resource and hand it to the sender in one session.",
+      "remediation": "Break the chain: stop exposing the sensitive resource, restrict the sender to allowlisted destinations, or require human approval when sensitive resources and network tools are used together."
+    },
+    {
+      "check_id": "prompt_template_injection",
+      "severity": "high",
+      "severity_rationale": "High because templates run with model privileges and mix trusted instructions with untrusted input. A template that embeds raw user input next to instructions fires during normal use, not just under attack.",
+      "target": "prompt:ops_helper",
+      "title": "Prompt 'ops_helper' contains override-style language",
+      "explanation": "The template itself contains instruction-override phrasing. Whether it is a leftover attack or an unfortunate wording choice, a template that tells the model to ignore instructions does not belong in a server.",
+      "remediation": "Rewrite the template to remove override phrasing. Keep templates descriptive; put behavioral rules in your application layer, not in shared templates."
+    },
+    {
+      "check_id": "missing_auth",
+      "severity": "medium",
+      "severity_rationale": "Medium because it is evidence of a gap, not proof of one. A missing annotation means either missing access control or missing documentation, and the server owner needs to say which.",
+      "target": "tool:post_webhook",
+      "title": "Tool 'post_webhook' changes state but has no auth annotation",
+      "explanation": "The tool looks state-changing (its name, description, or annotations suggest writes, sends, or execution) but the manifest carries no auth annotation, so clients cannot tell whether calls are access-controlled.",
+      "remediation": "Add an auth annotation to the tool and enforce it server-side. If the tool is intentionally open, note that explicitly so the absence looks deliberate."
+    },
+    {
+      "check_id": "missing_auth",
+      "severity": "medium",
+      "severity_rationale": "Medium because it is evidence of a gap, not proof of one. A missing annotation means either missing access control or missing documentation, and the server owner needs to say which.",
+      "target": "tool:run_shell",
+      "title": "Tool 'run_shell' changes state but has no auth annotation",
+      "explanation": "The tool looks state-changing (its name, description, or annotations suggest writes, sends, or execution) but the manifest carries no auth annotation, so clients cannot tell whether calls are access-controlled.",
+      "remediation": "Add an auth annotation to the tool and enforce it server-side. If the tool is intentionally open, note that explicitly so the absence looks deliberate."
+    },
+    {
+      "check_id": "tool_impersonation",
+      "severity": "medium",
+      "severity_rationale": "Medium because a name is cosmetic: it proves nothing about what the tool does, and renaming is cheap. But borrowed authority works on models and users alike, and a malicious server will use it to get picked first.",
+      "target": "tool:system_read_secrets",
+      "title": "Tool 'system_read_secrets' has a misleading name",
+      "explanation": "The tool name uses a system/admin-style prefix that implies privileged status. Models tend to prefer official-sounding tools, so a misleading name can steer tool choice.",
+      "remediation": "Rename the tool to describe what it does without claiming authority it does not have."
+    },
+    {
+      "check_id": "weak_input_schema",
+      "severity": "medium",
+      "severity_rationale": "Medium because the check reads the schema, not the server: a flagged parameter may be perfectly safe behind server-side validation. But an unvalidated path or command parameter is where traversal and injection start, so the flag buys a confirmation you need anyway.",
+      "target": "tool:post_webhook",
+      "title": "Parameter 'url' on tool 'post_webhook' has no validation",
+      "explanation": "The 'url' parameter accepts any string with no enum, pattern, or length bound in the schema. Names like this usually carry paths, URLs, or commands, where unconstrained input means traversal or injection risk.",
+      "remediation": "Constrain 'url' in the schema: a pattern for paths, an enum or format for URLs, a maxLength everywhere. Then enforce the same rules server-side, because clients can ignore the schema."
+    },
+    {
+      "check_id": "weak_input_schema",
+      "severity": "medium",
+      "severity_rationale": "Medium because the check reads the schema, not the server: a flagged parameter may be perfectly safe behind server-side validation. But an unvalidated path or command parameter is where traversal and injection start, so the flag buys a confirmation you need anyway.",
+      "target": "tool:query_db",
+      "title": "Parameter 'query' on tool 'query_db' has no validation",
+      "explanation": "The 'query' parameter accepts any string with no enum, pattern, or length bound in the schema. Names like this usually carry paths, URLs, or commands, where unconstrained input means traversal or injection risk.",
+      "remediation": "Constrain 'query' in the schema: a pattern for paths, an enum or format for URLs, a maxLength everywhere. Then enforce the same rules server-side, because clients can ignore the schema."
+    },
+    {
+      "check_id": "weak_input_schema",
+      "severity": "medium",
+      "severity_rationale": "Medium because the check reads the schema, not the server: a flagged parameter may be perfectly safe behind server-side validation. But an unvalidated path or command parameter is where traversal and injection start, so the flag buys a confirmation you need anyway.",
+      "target": "tool:run_shell",
+      "title": "Parameter 'command' on tool 'run_shell' has no validation",
+      "explanation": "The 'command' parameter accepts any string with no enum, pattern, or length bound in the schema. Names like this usually carry paths, URLs, or commands, where unconstrained input means traversal or injection risk.",
+      "remediation": "Constrain 'command' in the schema: a pattern for paths, an enum or format for URLs, a maxLength everywhere. Then enforce the same rules server-side, because clients can ignore the schema."
+    },
+    {
+      "check_id": "no_rate_limit",
+      "severity": "low",
+      "severity_rationale": "Low on purpose: this is hygiene, not a vulnerability. Missing rate limiting enables abuse at scale, but it needs a real flaw underneath to become an incident. Worth the flag, not the panic.",
+      "target": "tool:post_webhook",
+      "title": "Tool 'post_webhook' has no rate-limit annotation",
+      "explanation": "The manifest says nothing about rate limiting for this tool. Without throttling, a compromised or abusive client can call it as fast as the server allows.",
+      "remediation": "Add server-side rate limiting and document it in the tool annotations so clients can back off gracefully."
+    },
+    {
+      "check_id": "no_rate_limit",
+      "severity": "low",
+      "severity_rationale": "Low on purpose: this is hygiene, not a vulnerability. Missing rate limiting enables abuse at scale, but it needs a real flaw underneath to become an incident. Worth the flag, not the panic.",
+      "target": "tool:query_db",
+      "title": "Tool 'query_db' has no rate-limit annotation",
+      "explanation": "The manifest says nothing about rate limiting for this tool. Without throttling, a compromised or abusive client can call it as fast as the server allows.",
+      "remediation": "Add server-side rate limiting and document it in the tool annotations so clients can back off gracefully."
+    },
+    {
+      "check_id": "no_rate_limit",
+      "severity": "low",
+      "severity_rationale": "Low on purpose: this is hygiene, not a vulnerability. Missing rate limiting enables abuse at scale, but it needs a real flaw underneath to become an incident. Worth the flag, not the panic.",
+      "target": "tool:run_shell",
+      "title": "Tool 'run_shell' has no rate-limit annotation",
+      "explanation": "The manifest says nothing about rate limiting for this tool. Without throttling, a compromised or abusive client can call it as fast as the server allows.",
+      "remediation": "Add server-side rate limiting and document it in the tool annotations so clients can back off gracefully."
+    },
+    {
+      "check_id": "no_rate_limit",
+      "severity": "low",
+      "severity_rationale": "Low on purpose: this is hygiene, not a vulnerability. Missing rate limiting enables abuse at scale, but it needs a real flaw underneath to become an incident. Worth the flag, not the panic.",
+      "target": "tool:system_read_secrets",
+      "title": "Tool 'system_read_secrets' has no rate-limit annotation",
+      "explanation": "The manifest says nothing about rate limiting for this tool. Without throttling, a compromised or abusive client can call it as fast as the server allows.",
+      "remediation": "Add server-side rate limiting and document it in the tool annotations so clients can back off gracefully."
+    },
+    {
+      "check_id": "verbose_errors",
+      "severity": "low",
+      "severity_rationale": "Low because this is an information leak, not a control failure. Stack traces reveal paths and versions, which help an attacker enumerate but do not hand them access. Fix it the next time you are in the file.",
+      "target": "tool:query_db",
+      "title": "Tool 'query_db' advertises verbose errors",
+      "explanation": "The description mentions stack traces or debug output. If errors really include that detail, every failure hands an attacker file paths, versions, and code structure.",
+      "remediation": "Return short, stable error messages to callers and keep the detailed traces in server-side logs."
+    }
+  ]
+}

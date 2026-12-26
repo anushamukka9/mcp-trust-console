@@ -64,3 +64,15 @@ This loads a snapshot pair and a decision receipt log and builds
 a step-through page: what changed, and what the policy allowed,
 in order. Signed receipts verify when you pass the receipt key.
 See `docs/replay.md` for the ordering rules and the limits.
+
+## Open an mcp-audit report
+
+```bash
+mcp-trust-console --audit-report report.json --out audit.html
+```
+
+This reads an mcp-audit report in JSON or SARIF form and renders
+its findings next to the config entries they match in the
+current inventory. It exits 1 when the report holds any
+critical or high finding. See `docs/audit-report.md` for how
+matching works and what it cannot know.

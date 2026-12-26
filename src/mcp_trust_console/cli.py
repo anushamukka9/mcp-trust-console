@@ -12,6 +12,10 @@ call file moves. A denied call that was expected to be denied is a
 pass, not a failure. With --replay plus --before, --after, and
 --receipts it builds the slice 5 incident replay page and exits 1
 when a signed receipt fails verification under --receipt-key.
+With --audit-report REPORT it opens an mcp-audit JSON or SARIF
+report, renders its findings next to the config entries they
+match in the current inventory, and exits 1 when the report
+holds any critical or high finding.
 """
 
 from __future__ import annotations
@@ -22,6 +26,13 @@ import json
 import sys
 from pathlib import Path
 
+from mcp_trust_console.audit_import import (
+    AuditImportError,
+    build_audit_view,
+    load_audit_report,
+    render_audit_html,
+    render_audit_text,
+)
 from mcp_trust_console.checks import render_checks_text, run_checks
 from mcp_trust_console.gate import GateError, load_calls, load_policy, render_gate_text, run_gate
 from mcp_trust_console.inventory import scan_inventory
@@ -97,7 +108,32 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Receipt key for verifying signed receipts in --replay",
     )
+    parser.add_argument(
+        "--audit-report",
+        default=None,
+        help="Open an mcp-audit JSON or SARIF report next to the current inventory",
+    )
     args = parser.parse_args(argv)
+
+    if args.audit_report:
+        try:
+            report = load_audit_report(Path(args.audit_report))
+        except (OSError, AuditImportError, ValueError) as exc:
+            print(f"error: cannot read audit report: {exc}", file=sys.stderr)
+            return 2
+        inv_for_audit = scan_inventory(
+            Path(args.home), Path(args.project) if args.project else None
+        )
+        view = build_audit_view(report, inv_for_audit)
+        out = Path(args.out)
+        if args.format == "json":
+            out.write_text(json.dumps(view.to_dict(), indent=2), encoding="utf-8")
+        else:
+            out.write_text(render_audit_html(view), encoding="utf-8")
+        print(render_audit_text(view), end="")
+        print(f"Wrote {out}")
+        counts = view.counts()
+        return 1 if counts["critical"] or counts["high"] else 0
 
     if args.replay:
         if not args.before or not args.after or not args.receipts:
